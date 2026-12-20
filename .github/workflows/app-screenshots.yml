@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["v*-native*"]
-    paths: ["app/**", "index.html", ".github/workflows/app-screenshots.yml"]
+    paths: ["app/**", "index.html", ".github/workflows/app-screenshots.yml", ".github/ci/**"]
 
 jobs:
   ios:
@@ -47,6 +47,16 @@ jobs:
           xcrun simctl io "$UDID" screenshot ios.png
           sips -s format jpeg -s formatOptions 70 -Z 1400 ios.png --out ios.jpg >/dev/null
           echo "SHOT-BEGIN ios"; base64 -i ios.jpg | fold -w 2000; echo "SHOT-END ios"
+          # 데모 데이터를 폰 저장소에 넣고 다시 실행 → 메인 화면
+          xcrun simctl terminate "$UDID" com.deardrover.app
+          python3 "$GITHUB_WORKSPACE/.github/ci/seed.py" ios seed.sh >/dev/null
+          UDID="$UDID" bash seed.sh
+          xcrun simctl spawn "$UDID" defaults read com.deardrover.app | head -5
+          xcrun simctl launch "$UDID" com.deardrover.app
+          sleep 10
+          xcrun simctl io "$UDID" screenshot ios2.png
+          sips -s format jpeg -s formatOptions 70 -Z 1400 ios2.png --out ios2.jpg >/dev/null
+          echo "SHOT-BEGIN ios2"; base64 -i ios2.jpg | fold -w 2000; echo "SHOT-END ios2"
 
   android:
     runs-on: ubuntu-latest
@@ -69,6 +79,8 @@ jobs:
           node scripts/copy-web.mjs
           npx cap sync android
           cd android && ./gradlew assembleDebug --no-daemon -q
+      - name: 데모 데이터 준비
+        run: python3 .github/ci/seed.py android CapacitorStorage.xml >/dev/null
       - name: KVM 켜기
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -81,9 +93,19 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          profile: pixel_6
           script: |
             adb install -r app/android/app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -n com.deardrover.app/.MainActivity
             sleep 20
             adb exec-out screencap -p > android.png
             echo "SHOT-BEGIN android"; base64 -w 2000 android.png; echo "SHOT-END android"
+            adb shell am force-stop com.deardrover.app
+            adb push CapacitorStorage.xml /data/local/tmp/CapacitorStorage.xml
+            adb shell chmod 644 /data/local/tmp/CapacitorStorage.xml
+            adb shell "cat /data/local/tmp/CapacitorStorage.xml | run-as com.deardrover.app sh -c 'mkdir -p shared_prefs; cat > shared_prefs/CapacitorStorage.xml'"
+            adb shell "run-as com.deardrover.app head -c 300 shared_prefs/CapacitorStorage.xml"
+            adb shell am start -n com.deardrover.app/.MainActivity
+            sleep 12
+            adb exec-out screencap -p > android2.png
+            echo "SHOT-BEGIN android2"; base64 -w 2000 android2.png; echo "SHOT-END android2"
