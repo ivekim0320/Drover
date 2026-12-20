@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">드로버</string>
+    <string name="title_activity_main">드로버</string>
+    <string name="package_name">com.deardrover.app</string>
+    <string name="custom_url_scheme">com.deardrover.app</string>
+</resources>

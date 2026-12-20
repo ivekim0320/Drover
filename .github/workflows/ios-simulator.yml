@@ -1,0 +1,40 @@
+# iOS 컴파일 확인 (시뮬레이터용, 서명·업로드 없음)
+# 목적: Xcode 26 클라우드 맥에서 드로버 iOS 프로젝트가 빌드되는지 확인
+name: iOS 컴파일 확인
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "v*-native*"]
+    paths: ["app/**", "index.html", "privacy.html", "terms.html", ".github/workflows/ios-simulator.yml"]
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: 웹 파일 복사 + Capacitor 동기화
+        working-directory: app
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync ios
+      - name: Xcode 버전
+        run: xcodebuild -version
+      - name: 시뮬레이터용 빌드
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test ${PIPESTATUS[0]} -eq 0
