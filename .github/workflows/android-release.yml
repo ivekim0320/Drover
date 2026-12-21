@@ -21,6 +21,8 @@ jobs:
       KEY_PASSWORD: ${{ secrets.DROVER_UPLOAD_PASSWORD }}
       DROVER_VERSION_CODE: ${{ github.run_number }}
       DROVER_UPLOAD_KEY_ALIAS: drover-upload
+      # 아이브킴에게 전달한 업로드 키의 지문 (공개돼도 되는 값) — 다른 키가 등록되면 멈춤
+      EXPECTED_SHA256: "19:EE:46:D2:6E:E6:8F:E0:43:21:E6:CE:34:C5:E5:7F:FE:E2:53:33:9D:CB:63:2D:AD:BA:6D:D6:24:46:1B:C3"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -73,9 +75,14 @@ jobs:
         run: |
           AAB=app/android/app/build/outputs/bundle/release/app-release.aab
           ls -l "$AAB"
-          jarsigner -verify "$AAB" | tail -1
-          echo "서명한 키의 지문 (SHA-256):"
-          keytool -printcert -jarfile "$AAB" | grep -E "Owner|SHA256:"
+          jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "::error::AAB에 서명이 안 됐어요"; exit 1; }
+          echo "✅ 서명됨"
+          FP=$(keytool -printcert -jarfile "$AAB" | grep -m1 "SHA256:" | awk '{print $2}')
+          echo "서명한 키의 지문 (SHA-256): $FP"
+          if [ "${{ steps.key.outputs.mode }}" = "real" ]; then
+            [ "$FP" = "$EXPECTED_SHA256" ] || { echo "::error::등록된 키가 아이브킴에게 전달한 업로드 키와 달라요"; exit 1; }
+            echo "✅ 아이브킴 업로드 키와 지문 일치"
+          fi
 
       - name: AAB 보관 (실제 업로드 키로 서명된 경우만)
         if: steps.key.outputs.mode == 'real'
@@ -86,10 +93,13 @@ jobs:
           retention-days: 30
 
       # 브랜치에서 점검할 때만: 같은 서명으로 출시용 APK를 만들어 에뮬레이터에서 켜 봄
-      - name: 출시용 APK 빌드 (점검용)
+      - name: 출시용 APK 빌드 (점검용 — 이 APK만 앱 로그를 켜서 만듦, AAB와는 무관)
         if: github.event_name == 'push'
         working-directory: app/android
-        run: ./gradlew assembleRelease --no-daemon -q
+        run: |
+          CFG=app/src/main/assets/capacitor.config.json
+          python3 -c "import json;p='$CFG';c=json.load(open(p));c['loggingBehavior']='production';json.dump(c,open(p,'w'))"
+          ./gradlew assembleRelease --no-daemon -q
       - name: KVM 켜기
         if: github.event_name == 'push'
         run: |
@@ -107,11 +117,16 @@ jobs:
           profile: pixel_6
           script: |
             adb install -r app/android/app/build/outputs/apk/release/app-release.apk
-            adb shell am start -n com.deardrover.app/.MainActivity
-            sleep 20
-            adb shell dumpsys window | grep -E "mCurrentFocus" || true
+            adb logcat -c
+            adb shell am start -W -n com.deardrover.app/.MainActivity
+            sleep 15
             adb exec-out screencap -p > release.png
             echo "SHOT-BEGIN release"; base64 -w 2000 release.png; echo "SHOT-END release"
+            sleep 30
+            adb exec-out screencap -p > release2.png
+            echo "SHOT-BEGIN release2"; base64 -w 2000 release2.png; echo "SHOT-END release2"
+            adb shell dumpsys window | grep -E "mCurrentFocus" || true
+            adb logcat -d -v brief | grep -iE "Capacitor|chromium|Console|AndroidRuntime|drover|WebView" | tail -80 || true
 
       - name: 일회용 키 정리
         if: always()
