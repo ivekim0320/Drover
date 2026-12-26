@@ -1,0 +1,38 @@
+# 안드로이드 테스트 빌드 (디버그 APK) — 서명·업로드 없음
+name: Android 테스트 빌드
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["app/**", "index.html", "privacy.html", "terms.html", ".github/workflows/android-debug.yml"]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: 웹 파일 복사 + Capacitor 동기화
+        working-directory: app
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync android
+      - name: APK 빌드
+        working-directory: app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drover-debug-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

@@ -1,0 +1,25 @@
+{
+  "name": "drover-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "드로버 — 웹앱 소스 + Capacitor 네이티브(iOS·Android) 프로젝트",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "copy:web": "node scripts/copy-web.mjs",
+    "sync": "npm run copy:web && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/app-launcher": "8.0.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/preferences": "8.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "esbuild": "0.24.2"
+  }
+}

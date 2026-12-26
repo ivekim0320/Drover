@@ -1,0 +1,109 @@
+# 앱 화면 확인 — iOS 시뮬레이터·안드로이드 에뮬레이터에서 실제로 띄워 보고 스크린샷을 남김
+# (서명·업로드 없음. 스크린샷은 실행 기록(log)에 텍스트로 찍어 둠)
+name: 앱 화면 확인
+
+on:
+  workflow_dispatch:   # 맥을 쓰는 확인용이라 필요할 때만 수동 실행 (비공개 무료 한도 아끼기)
+
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: 웹 파일 복사 + Capacitor 동기화
+        working-directory: app
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync ios
+      - name: 시뮬레이터용 빌드
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -5
+      - name: 시뮬레이터에서 실행 + 스크린샷
+        working-directory: app/ios/App
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' not in x['name'] and 'Plus' not in x['name'] and 'Max' not in x['name']]; c=c or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; print(c[-1]['udid']); print(c[-1]['name'], file=sys.stderr)")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(find build/Build/Products -name "App.app" -maxdepth 3 | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.deardrover.app
+          sleep 12
+          xcrun simctl io "$UDID" screenshot ios.png
+          sips -s format jpeg -s formatOptions 70 -Z 1400 ios.png --out ios.jpg >/dev/null
+          echo "SHOT-BEGIN ios"; base64 -i ios.jpg | fold -w 2000; echo "SHOT-END ios"
+          # 데모 데이터를 폰 저장소에 넣고 다시 실행 → 메인 화면
+          xcrun simctl terminate "$UDID" com.deardrover.app
+          python3 "$GITHUB_WORKSPACE/.github/ci/seed.py" ios seed.sh >/dev/null
+          UDID="$UDID" bash seed.sh
+          xcrun simctl spawn "$UDID" defaults read com.deardrover.app | head -5
+          xcrun simctl launch "$UDID" com.deardrover.app
+          sleep 10
+          xcrun simctl io "$UDID" screenshot ios2.png
+          sips -s format jpeg -s formatOptions 70 -Z 1400 ios2.png --out ios2.jpg >/dev/null
+          echo "SHOT-BEGIN ios2"; base64 -i ios2.jpg | fold -w 2000; echo "SHOT-END ios2"
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: 웹 파일 복사 + Capacitor 동기화 + APK 빌드
+        working-directory: app
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync android
+          cd android && ./gradlew assembleDebug --no-daemon -q
+      - name: 데모 데이터 준비
+        run: python3 .github/ci/seed.py android CapacitorStorage.xml >/dev/null
+      - name: KVM 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: 에뮬레이터에서 실행 + 스크린샷
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          profile: pixel_6
+          script: |
+            adb install -r app/android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -n com.deardrover.app/.MainActivity
+            sleep 20
+            adb exec-out screencap -p > android.png
+            echo "SHOT-BEGIN android"; base64 -w 2000 android.png; echo "SHOT-END android"
+            adb shell am force-stop com.deardrover.app
+            adb push CapacitorStorage.xml /data/local/tmp/CapacitorStorage.xml
+            adb shell chmod 644 /data/local/tmp/CapacitorStorage.xml
+            adb shell "cat /data/local/tmp/CapacitorStorage.xml | run-as com.deardrover.app sh -c 'mkdir -p shared_prefs; cat > shared_prefs/CapacitorStorage.xml'"
+            adb shell "run-as com.deardrover.app head -c 300 shared_prefs/CapacitorStorage.xml"
+            adb shell am start -n com.deardrover.app/.MainActivity
+            sleep 12
+            adb exec-out screencap -p > android2.png
+            echo "SHOT-BEGIN android2"; base64 -w 2000 android2.png; echo "SHOT-END android2"

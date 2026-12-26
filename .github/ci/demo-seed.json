@@ -1,0 +1,22 @@
+{
+  "month-list": ["2026-12"],
+  "active-month": "2026-12",
+  "onboarding-done": true,
+  "2026-12:monthly-income": { "salary": "3000000", "cash": "1850000" },
+  "2026-12:fixed": [
+    { "id": "f1", "name": "월세", "amount": "500000" },
+    { "id": "f2", "name": "통신비", "amount": "55000" },
+    { "id": "f3", "name": "보험", "amount": "89000" }
+  ],
+  "2026-12:loans": [
+    { "id": "l1", "name": "학자금 대출", "amount": "180000" }
+  ],
+  "2026-12:food": [
+    { "id": "c1", "name": "휴지", "amount": "23900", "active": true, "link": "https://www.coupang.com/" },
+    { "id": "c2", "name": "식스밀 연어포함", "amount": "27400", "active": true }
+  ],
+  "2026-12:variable": [
+    { "id": "v1", "name": "모임 회비", "amount": "50000" }
+  ],
+  "2026-12:paid-status": { "fixed_f1": true, "fixed_f2": true }
+}

@@ -1,0 +1,8 @@
+# 서명 키·비밀 파일은 절대 저장소에 올리지 않음 (GitHub Secrets에만)
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+key.properties
+*.secret.txt
