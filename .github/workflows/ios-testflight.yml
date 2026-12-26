@@ -10,9 +10,13 @@ name: iOS TestFlight 업로드
 on:
   workflow_dispatch:
   push:
-    branches: ["v*-native*"]
+    branches: [main]
     paths:
       - ".github/workflows/ios-testflight.yml"
+      - "index.html"
+      - "app/src/**"
+      - "app/package.json"
+      - "app/capacitor.config.json"
       - "app/ios/App/App/Info.plist"
       - "app/ios/App/App.xcodeproj/project.pbxproj"
       - "app/ios/App/App/Assets.xcassets/**"

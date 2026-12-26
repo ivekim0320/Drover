@@ -3,10 +3,8 @@
 name: iOS 컴파일 확인
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main, "v*-native*"]
-    paths: ["app/**", "index.html", "privacy.html", "terms.html", ".github/workflows/ios-simulator.yml"]
+  workflow_dispatch:   # 맥을 쓰는 확인용이라 필요할 때만 수동 실행 (비공개 무료 한도 아끼기)
+
 
 jobs:
   simulator:

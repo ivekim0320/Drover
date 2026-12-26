@@ -3,10 +3,8 @@
 name: 앱 화면 확인
 
 on:
-  workflow_dispatch:
-  push:
-    branches: ["v*-native*"]
-    paths: ["app/**", "index.html", ".github/workflows/app-screenshots.yml", ".github/ci/**"]
+  workflow_dispatch:   # 맥을 쓰는 확인용이라 필요할 때만 수동 실행 (비공개 무료 한도 아끼기)
+
 
 jobs:
   ios:

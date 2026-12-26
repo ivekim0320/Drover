@@ -9,8 +9,8 @@ name: Android 출시 빌드 (AAB)
 on:
   workflow_dispatch:
   push:
-    branches: ["v*-native*"]
-    paths: ["app/android/app/build.gradle", ".github/workflows/android-release.yml"]
+    branches: [main]
+    paths: ["index.html", "app/src/**", "app/package.json", "app/capacitor.config.json", "app/android/**", ".github/workflows/android-release.yml"]
 
 jobs:
   aab:

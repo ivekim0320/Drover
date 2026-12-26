@@ -4,7 +4,7 @@ name: Android 테스트 빌드
 on:
   workflow_dispatch:
   push:
-    branches: [main, "v*-native*"]
+    branches: [main]
     paths: ["app/**", "index.html", "privacy.html", "terms.html", ".github/workflows/android-debug.yml"]
 
 jobs:
