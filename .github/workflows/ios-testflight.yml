@@ -15,6 +15,7 @@ on:
       - ".github/workflows/ios-testflight.yml"
       - "app/ios/App/App/Info.plist"
       - "app/ios/App/App.xcodeproj/project.pbxproj"
+      - "app/ios/App/App/Assets.xcassets/**"
 
 concurrency:
   group: ios-testflight
